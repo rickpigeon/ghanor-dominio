@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ghanor Domínios</title>
+  <meta name="description" content="Editor de domínios de A Lenda de Ghanor RPG: construções, corte, tropas, turnos de domínio e exportação da Ficha de Domínio em PDF editável.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 28V13l4-3 4 3V8l3-4 3 4v5l4-3 4 3v15z' fill='%23221e18'/%3E%3Cpath d='M14 28v-6h4v6' fill='%23e6c66d'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/fontes.css">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca"><b>Ghanor Domínios</b><span id="marca-nome">editor de domínios e turnos</span></div>
+    <div class="acoes">
+      <button class="btn-topo" data-acao="abrir" title="Abrir um domínio salvo (.json)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9.5a2 2 0 0 0-2-2h-6.5L9.5 5H6a2 2 0 0 0-2 2.5z"/></svg><span>Abrir</span></button>
+      <button class="btn-topo" data-acao="salvar-json" title="Salvar o domínio num arquivo (.json)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg><span>Salvar</span></button>
+      <button class="btn-topo" data-acao="ir" data-secao="exportar" title="Baixar a Ficha de Domínio em PDF"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>PDF</span></button>
+      <button class="btn-topo" data-acao="ir" data-secao="inicio" title="Escolher outro domínio ou começar um novo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5"/></svg><span>Domínios</span></button>
+    </div>
+  </header>
+  <div class="app">
+    <nav class="nav-passos" id="nav" aria-label="Seções do domínio"></nav>
+    <main id="corpo" tabindex="-1"></main>
+    <aside class="painel" id="painel" aria-label="Resumo do domínio"></aside>
+  </div>
+  <div class="aviso-voo" id="voo" role="status" aria-live="polite" hidden></div>
+  <input type="file" id="arquivo" accept=".json,application/json" hidden>
+  <noscript><p style="padding:24px">Este app precisa de JavaScript ligado.</p></noscript>
+
+  <script src="js/vendor/pdf-lib.min.js"></script>
+  <script src="js/dados/gerado.js"></script>
+  <script src="js/dados/mecanica.js"></script>
+  <script src="js/dados/predefinidos.js"></script>
+  <script src="js/regras.js"></script>
+  <script src="js/pdf.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
