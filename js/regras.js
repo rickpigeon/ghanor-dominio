@@ -96,6 +96,7 @@
       const civ = e.terreno.elfico ? 0 : Math.max(0, Number(e.terreno.nivelDominioNormal) || 0);
       nivelMaxDominio = potencialMagico - civ;
       if (civ) info.push(`Domínio místico na mesma terra de um domínio normal de nível ${civ}: o nível máximo cai para ${potencialMagico} – ${civ} = ${nivelMaxDominio} (LB p. 301).`);
+      if (Number(e.terreno.nivelDominioNormal) > 0) info.push('Se você também for regente do domínio normal, recebe o dinheiro e os benefícios das construções dos dois, mas continua com as mesmas ações de domínio por turno, divididas entre ambos (LB p. 301).');
       if (potencialMagico > NIVEL_MAX_ABSOLUTO) info.push('O Potencial Mágico passa de 7, mas a escala de domínios vai de 1 a 7. O livro não diz se um domínio místico pode passar do nível 7: fica a critério do mestre.');
     }
     const nivel = Math.max(1, Math.round(Number(e.nivel) || 1));
@@ -333,11 +334,11 @@
     return 'Nível do domínio: ' + e.nivel + '.';
   }
 
-  /** Resultado da batalha (LB p. 303). margem = total do regente – total do inimigo; empate vai para o maior bônus (LB p. 179). */
+  /** Resultado da batalha (LB p. 303). margem = total do regente – total do inimigo; empate vai para o maior bônus (LB p. 178). */
   function resultadoBatalha(margem, bonusRegente, bonusInimigo) {
     let m = margem;
     if (m === 0) {
-      if (bonusRegente === bonusInimigo) return { empate: true, texto: 'Empate com bônus iguais: rolem de novo (LB p. 179).' };
+      if (bonusRegente === bonusInimigo) return { empate: true, texto: 'Empate com bônus iguais: rolem de novo (LB p. 178).' };
       m = bonusRegente > bonusInimigo ? 0.5 : -0.5;
     }
     const linha = M.BATALHA.find((b) => (m > 0 ? m >= b.min && b.min >= 0 : b.min < 0 && m >= b.min));

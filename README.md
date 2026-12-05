@@ -24,7 +24,8 @@ Abra o `index.html` num navegador atual (testado no Edge). Não precisa instalar
   | Baronato de Gedevan | LdB p. 66 | **[Adição]**: o livro não dá números |
   | Corevan, Kregald e Fontine | DB p. 35–38 | **[Adição]**: o livro não dá números |
 
-  Os marcados com [Adição] são domínios que os livros descrevem sem estatísticas de domínio. Os números são sugestão do app, tirada do texto, e devem ser combinados com o mestre.
+  Os marcados com [Adição] são domínios que os livros descrevem sem estatísticas de domínio. Os números são sugestão do app, tirada do texto, e devem ser combinados com o mestre. Como vêm de aventuras, eles ficam **escondidos** atrás do aviso "Para o mestre apenas. Se for um jogador, por favor, não clicar.", tanto em Domínios quanto em Regras.
+- **Visão do domínio:** o domínio desenhado como um mapa em vetor. O terreno é o fundo do pergaminho, a corte fica no centro e cada construção tem um medalhão com ícone próprio, no "bairro" da perícia que a ergue. Muralha, paliçada, torres do forte e do castelo, estradas, rio, elemento místico, revolta e a guarnição aparecem quando o domínio os tem. Clicar num medalhão mostra o que a construção faz. O mesmo mapa vira uma página do PDF.
 - **Domínio:** nome, regente, jogadores, lema, brasão, gentílico, localização, comunidades, descrição e notas; nível de 1 a 7, com população e impostos; domínio normal ou **místico** (LB p. 300–301); a opção de o grupo governar como um conselho, com um beneficiário por construção.
 - **Terreno** (Tabela 8-9): nível máximo e potencial mágico, rio ou mar (+1 no nível máximo), elemento místico (+1 no potencial), regente elfo na floresta ou anão no subterrâneo (até 6). Para domínio místico, o desconto do domínio normal na mesma terra, menos para domínios élficos.
 - **Corte e povo:** as quatro cortes com manutenção, modificador e ações extras; os sete conselheiros, que dão ao regente o treino na perícia deles (+2/+4/+6 pelo nível) só em ações de domínio; popularidade de Odiado a Adorado, com a revolta; tesouro em LO; Fortificação somada pelas construções.
@@ -32,9 +33,9 @@ Abra o `index.html` num navegador atual (testado no Edge). Não precisa instalar
 - **Tropas** (Tabela 8-11): as sete unidades com custo, manutenção, Poder, deslocamento, Defesa e dano, mais tropas próprias criadas pelo mestre.
 - **Regente e ações:** bônus de cada perícia usada no domínio, o treino dos conselheiros, e a tabela das ações de domínio com teste, CD e custo já calculados.
 - **Turno de domínio** guiado (LB p. 299–303), em três etapas, com tudo registrado:
-  1. **Eventos:** 1d% na Tabela 8-13 a partir do nível 3, com Madeireira (–10%) e Mina (–20%); o Aqueduto rola duas vezes e você escolhe. O mestre também pode escolher o evento. Os eventos com 1d6 têm a sub-rolagem, e as consequências se aplicam com um clique. Bandidos e Corrupção ficam registrados até serem resolvidos. Invasores, Saqueadores e Bandidos abrem o painel de **batalha**: teste oposto de Guerra, diferença de Poder, Fortificação, aliados por patamar e a tabela de resultados.
+  1. **Eventos:** 1d% na Tabela 8-13 a partir do nível 3, com Madeireira (–10%) e Mina (–20%); o Aqueduto rola duas vezes e você escolhe. O mestre também pode escolher o evento. Os eventos com 1d6 têm a sub-rolagem, e as consequências se aplicam com um clique. Bandidos e Corrupção ficam registrados até serem resolvidos. Invasores e Saqueadores abrem o painel de **batalha**: teste oposto de Guerra, diferença de Poder, Fortificação, aliados por patamar e a tabela de resultados.
   2. **Impostos:** baixos, médios ou altos, rendas das construções (Feira, Mercado, Fazenda, Porto, Posto de Pedágio…), ajustes de eventos e a volta da caravana. Depois a manutenção: corte não paga cai uma categoria e dá –5 nas ações; unidade não paga é perdida.
-  3. **Ações:** todas as do livro (Construir, Governar, Festival, Extorquir, Finanças, Aumentar Corte, Convocar Camponeses, Recrutar Tropas, Resolver Evento, Criar Caravana), mais uma ação livre. O app cobra o custo, rola o d20 (ou usa o seu) e aplica o resultado.
+  3. **Ações:** todas as do livro (Construir, Governar, Festival, Extorquir, Finanças, Aumentar Corte, Convocar Camponeses, Recrutar Tropas, Resolver Evento, Criar Caravana), mais uma ação livre. O app cobra o custo, rola o d20 (ou usa o seu) e aplica o resultado. Enfrentar os Bandidos é uma ação que abre a batalha, em qualquer turno em que eles ainda estejam à solta.
 
   No fim do turno, os camponeses vão embora, os bandidos tiram popularidade e a revolta destrói uma construção. **Desfazer o turno inteiro** devolve o domínio a como estava antes.
 - **Ajustes rápidos** para o que o mestre decidir: popularidade, corte e nível ±1, perder construção ou unidade aleatória, somar ao tesouro.
@@ -64,14 +65,20 @@ A Tabela 8-10 e a descrição de algumas construções dizem coisas diferentes. 
 | Sede de Guilda (na tabela, "Guilda de artesãos") | Uma melhoria no início de cada aventura, até quatro | Uma melhoria por aventura |
 | Arena Clandestina | Ataque Furtivo +1d6 (cumulativo) | "Ganha Ataque Furtivo" |
 | Torre de Estudos | Aprende uma magia arcana | Um poder de mago |
+| Masmorra | +2 na CD de suas habilidades (exceto magias) | +2 na CD de habilidades de classe |
+| Catedral | Uma vez por dia, dobra os efeitos de uma missa | Dobra os efeitos de uma missa |
 
 Outras escolhas:
 
 | Ponto | O que o app faz |
 |---|---|
 | Algumas construções aparecem recuadas na tabela sob outra (Universidade sob Biblioteca, Sala do Trono sob Forte…), mas a descrição não pede pré-requisito | Só exige o que a descrição pede; o recuo vira uma observação |
-| Empate no teste oposto de Guerra | Vence quem tem o maior bônus; com bônus iguais, rola de novo (LB p. 179) |
+| Empate no teste oposto de Guerra | Vence quem tem o maior bônus; com bônus iguais, rola de novo (LB p. 178) |
 | A ficha oficial não tem campo de tesouro | O PDF ganha um campo Tesouro |
+| Bandidos: a batalha é uma ação de domínio do regente | Usa a Guerra com o treino do conselheiro e os modificadores de ação; a Fortificação, que defende de ataques, começa em 0 (editável) |
+| Invasores e Saqueadores: batalhas que acontecem sozinhas, sem ação | Guerra do regente sem conselheiro, mais a Fortificação |
+| Domínio místico não tem população | Não permite Convocar Camponeses |
+| Renda de construções repetidas e revolta | O livro não diz: Feira e Fazenda rendem uma vez; Porto, Madeireira e Mina, por cópia. Na revolta, só os impostos caem a 0 |
 | Pré-requisitos, terreno e limite de construções | Viram avisos, não bloqueios, na edição livre. Na ação Construir do turno, o app exige o pré-requisito |
 
 ## Para quem mexe no código
@@ -84,6 +91,8 @@ css/estilo.css             estilo da interface
 css/fontes.css             fontes embutidas (gerado)
 js/app.js                  a interface: seções, painel, turno de domínio, regras e exportação
 js/regras.js               motor de regras: recebe o domínio e devolve tudo calculado
+js/visao.js                a visão do domínio: o mapa em SVG e a página do PDF
+js/dados/icones.js         os ícones em vetor de construções, terrenos, cortes e tropas
 js/pdf.js                  desenha a Ficha de Domínio com campos editáveis e o anexo (pdf-lib)
 js/dados/gerado.js         texto dos livros convertido (gerado; não editar à mão)
 js/dados/mecanica.js       mecânica escrita à mão: terrenos, cortes, construções, unidades, ações, eventos

@@ -95,7 +95,7 @@
           localizacao: 'Vale da Neblina, fronteira leste de Sammelen com Vammira',
           comunidades: 'Castelo e aldeia de Hereot; fazendas e pastagens das terras altas; Colina da Cotovia',
           brasao: 'Lírio de Gedevan',
-          descricao: 'Colinas e vales com bosques de pinheiros e riachos, sob neblina incessante. Exporta vinho, lã e peles. Hereot tem a taverna Lobo Cinzento, uma igreja de Santo Otto, um moinho no rio e uma pequena torre de vigia. O capitão Torquil lidera de 3d6+10 guardas e serve de magistrado; Etrius é o castelão. População: 370 na aldeia e cerca de 1.000 ao redor, diminuindo.',
+          descricao: 'Colinas e vales com bosques de pinheiros e riachos, sob neblina incessante. Exporta vinho, lã e peles. Hereot tem a taverna Lobo Cinzento, uma igreja de Santo Otto, um moinho no rio e uma pequena torre de vigia. O capitão Torquil lidera 3d6+10 guardas e serve de magistrado; Etrius é o castelão. População: 370 na aldeia e cerca de 1.000 ao redor, diminuindo.',
         },
         nivel: 2,
         terreno: { principal: 'colinas', agua: false },
@@ -158,7 +158,7 @@
       textos: ['terrasDeAventura', 'fontine'],
       estado: {
         identidade: {
-          nome: 'Fontine', regente: 'Sirisco Prieno ou Maddelena Falsteri (depende de para quem você perguntar!)', lema: 'Próspera e Valente', brasao: 'Cisne sobre campo laranja e púrpura', gentilico: 'fontinense',
+          nome: 'Fontine', regente: 'Sirisco Prieno ou Maddelena Falsteri (dependendo para quem você perguntar!)', lema: 'Próspera e Valente', brasao: 'Cisne sobre campo laranja e púrpura', gentilico: 'fontinense',
           localizacao: 'Zibrene, entre Ona Grisa e Raveno',
           comunidades: 'Fontine (cidade murada), Colifiero, Torre de Âmbar, Verano',
           descricao: 'Campos de trigo, vinhedos e celeiros fartos. Os Prieno produzem a seda dos besouros de fogo; os Falsteri, o cendálio do linho carnívoro. Também vinhos e madeira para barris e navios. Muralhas de calcário, feiras e festividades constantes, e a guerra entre a seda e o linho.',

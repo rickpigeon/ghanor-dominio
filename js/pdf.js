@@ -57,7 +57,7 @@
   }
 
   async function gerarPDF(f, e, opcoes) {
-    const op = { identidade: true, resumo: true, acoes: true, construcoes: true, regras: false, historico: true, ...(opcoes || {}) };
+    const op = { visao: true, identidade: true, resumo: true, acoes: true, construcoes: true, regras: false, historico: true, ...(opcoes || {}) };
     const { PDFDocument, StandardFonts, rgb, degrees } = raiz.PDFLib;
     const R = G.regras;
     const M = G.mecanica;
@@ -250,6 +250,16 @@
     });
     texto('Regras de domínios: A Lenda de Ghanor RPG (Jambô), LB p. 288–304. Ficha gerada pelo Ghanor Domínios; os campos continuam editáveis.', MX, 818, { fonte: helvI, tam: 6.5, cor: CINZA });
 
+    // ---------- visão do domínio: o mapa ilustrado ----------
+    if (op.visao && G.visao) {
+      const pv = pdf.addPage([W, H]);
+      pv.drawText(limpar('VISÃO DO DOMÍNIO'), { x: MX, y: H - 60, size: 16, font: serifB, color: OURO });
+      pv.drawText(limpar(e.identidade.nome || 'Domínio sem nome'), { x: MX, y: H - 84, size: 20, font: serifB, color: TINTA });
+      pv.drawText(limpar('A sede no centro; cada construção no bairro da perícia que a ergue. Marca vermelha: construção com pendência de regra.'), { x: MX, y: H - 102, size: 8, font: helvI, color: CINZA });
+      G.visao.pdf(pv, f, e, { rgb, helv, helvB, serifB, limpar, x: MX, topo: 118, largura: W - 2 * MX, alturaPagina: H });
+      pv.drawText(limpar('Ghanor Domínios · regras de A Lenda de Ghanor RPG (Jambô), LB p. 288–304'), { x: MX, y: 28, size: 6.5, font: helvI, color: CINZA });
+    }
+
     // ---------- anexos ----------
     const anexo = { pagina: null, topo: 0 };
     const LARG = W - 2 * MX;
@@ -331,7 +341,7 @@
         ['Impostos por turno', f.mistico ? `Domínio místico: ${f.nivel} LO (1 por nível)` : `baixos ${f.impostos.baixos}, médios ${f.impostos.medios}, altos ${f.impostos.altos} LO`],
         ['Rendas de construções', f.rendas.filter((r) => !r.sempre).map((r) => `${r.fonte}: ${r.dados} LO`).join('; ') || '—'],
         ['Manutenção por turno', `${dec(f.manutencao)} LO (corte ${f.manutCorte} + tropas ${dec(f.manutTropas)})`],
-        ['Eventos aleatórios', f.mistico || f.nivel >= 3 ? `1d%${f.modEventos ? ' ' + f.modEventos + '%' : ''}${f.aqueduto ? '; Aqueduto: rola duas vezes e escolhe' : ''}` : 'Nível 1 e 2 não rolam eventos'],
+        ['Eventos aleatórios', f.nivel >= 3 ? `1d%${f.modEventos ? ' ' + f.modEventos + '%' : ''}${f.aqueduto ? '; Aqueduto: rola duas vezes e escolhe' : ''}` : 'Nível 1 e 2 não rolam eventos'],
         ['Ações por turno', `${f.acoesPorTurno} (contam como a ação de interlúdio do regente)`],
         ['Modificador em ações', f.modDetalhe.length ? f.modDetalhe.map((x) => `${x.fonte} ${R.sinal(x.valor)}`).join('; ') : '+0'],
         ['Tropas', `${f.totalUnidades} unidades, Poder ${dec(f.poderTotal)}; até ${f.maxUnidadesAventura} numa aventura`],
@@ -382,8 +392,8 @@
     if (op.regras) {
       titulo('Regras rápidas');
       subtitulo('Turno de domínio', 'LB p. 299 — no fim de cada aventura, se houver regente');
-      escrever('1. Eventos: só domínios de nível 3 ou mais rolam 1d% na Tabela 8-13 (Madeireira –10%, Mina –20%).', { tam: 8.5 });
-      escrever('2. Impostos: escolha baixos, médios ou altos e role a Tabela 8-12, mais as rendas das construções. Pague a corte (se não pagar: corte –1 categoria e –5 nas ações deste turno) e as tropas (a que não for paga é perdida). Impostos baixos: popularidade +1; altos: –1.', { tam: 8.5 });
+      escrever('1. Eventos: só domínios de nível 3 ou mais rolam 1d% na Tabela 8-13 (Madeireira –10%, Mina –20%); com Aqueduto, rola duas vezes e escolhe.', { tam: 8.5 });
+      escrever('2. Impostos: escolha baixos, médios ou altos e role a Tabela 8-12, mais as rendas das construções. Pague a corte (se não pagar: corte –1 categoria e –5 nas ações deste turno) e as tropas (a que não for paga é perdida). Impostos baixos: popularidade +1; altos: –1. Posto de Pedágio: +1 LO por nível com impostos altos. Em revolta, os impostos são 0 LO.', { tam: 8.5 });
       escrever('3. Ações: duas ações de domínio (três com corte rica); contam como a ação de interlúdio do regente. Teste e gasto: o gasto é pago mesmo se a ação falhar.', { tam: 8.5 });
       tabela(['Nível', 'Descrição', 'Baixos', 'Médios', 'Altos'], M.IMPOSTOS.slice(1).map((i) => [i.nivel, i.nome, i.baixos, i.medios, i.altos]), [36, 190, 90, 90, LARG - 406]);
       subtitulo('Tabela 8-13: Eventos', 'LB p. 303 — resolver: CD 25 + nível do domínio');

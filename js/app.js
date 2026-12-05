@@ -45,8 +45,21 @@
     pergaminho: '<path d="M7 4h11a2 2 0 0 1 2 2v1h-4M7 4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7"/><path d="M9 9h6M9 13h6M9 17h3"/>',
     pdf: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
     espadas: '<path d="M4 4l9 9M20 4l-9 9M6 15l3 3M18 15l-3 3M4 20l3-3M20 20l-3-3"/>',
+    vista: '<path d="M3 19.5 8.5 12l4 5 3-3.5 5.5 6z"/><circle cx="16" cy="7.5" r="2.2"/>',
+    olhoFechado: '<path d="M3 12c2.5-4 5.5-6 9-6s6.5 2 9 6c-2.5 4-5.5 6-9 6s-6.5-2-9-6z"/><path d="M4 4l16 16"/>',
   };
   const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg>`;
+
+  // ícones desenhados do domínio (js/dados/icones.js): construções, terrenos, cortes e tropas
+  const ICS = () => G.icones || {};
+  function icone(icn, cls) {
+    if (!icn) return '';
+    return `<svg class="ico ${cls || ''}" viewBox="0 0 24 24" aria-hidden="true">${(icn.s || []).map((d) => `<path d="${d}"/>`).join('')}${(icn.f || []).map((d) => `<path class="f" d="${d}"/>`).join('')}</svg>`;
+  }
+  const icConstr = (c) => icone((c.id && (ICS().construcoes || {})[c.id]) || (ICS().extras || {}).propria);
+  const corPer = (p) => (G.visao && G.visao.COR[p]) || '#5f5547';
+  const medalha = (c, grande) => `<span class="medalha ${grande ? 'grande' : ''}" style="--c:${corPer(c.personalizada ? 'propria' : c.pericia)}">${icConstr(c)}</span>`;
+  const medalhaDe = (icn, cor, grande) => (icn ? `<span class="medalha ${grande ? 'grande' : ''}" style="--c:${cor || 'var(--tinta)'}">${icone(icn)}</span>` : '');
 
   // Markdown simples dos livros convertidos → HTML
   function inline(s, termo) {
@@ -145,18 +158,22 @@
 
   // ---------- estado da interface ----------
   const ui = {
-    secao: estado ? 'dominio' : 'inicio',
+    secao: estado ? 'visao' : 'inicio',
     filtroPer: '', busca: '', soDisponiveis: false,
     regra: 0, buscaRegras: '',
     escolhas: {},
     acao: { tipo: 'governar', construcao: '', modoCorte: 'aumentar', slot: 0, conselheiro: 'castelao', financas: 'pp-lo', quantia: 1, unidade: 'milicia', qtd: 1, dados: 1, evento: '', pericia: '', outros: 0, d20: '', texto: '' },
-    pdf: { identidade: true, resumo: true, acoes: true, construcoes: true, regras: false, historico: true },
+    pdf: { visao: true, identidade: true, resumo: true, acoes: true, construcoes: true, regras: false, historico: true },
+    visaoSel: null,
+    abertos: new Set(),
+    mestre: false,
     impostosTipo: 'medios',
   };
 
   const SECOES = [
     { id: 'inicio', nome: 'Domínios', ic: 'casa', sempre: true },
     { sep: 'Ficha' },
+    { id: 'visao', nome: 'Visão do domínio', ic: 'vista' },
     { id: 'dominio', nome: 'Domínio', ic: 'castelo' },
     { id: 'terreno', nome: 'Terreno', ic: 'mapa' },
     { id: 'corte', nome: 'Corte e povo', ic: 'coroa' },
@@ -191,7 +208,12 @@
     const selIni = ativo && 'selectionStart' in ativo ? ativo.selectionStart : null;
     renderNav();
     const fn = SECAO_FN[ui.secao] || secInicio;
+    const roloAntes = corpo.querySelector('.mapa-rolo');
+    const roloX = roloAntes ? roloAntes.scrollLeft : null;
     corpo.innerHTML = fn();
+    // no celular o mapa rola de lado: mantém a posição, ou começa no centro (a sede)
+    const rolo = corpo.querySelector('.mapa-rolo');
+    if (rolo && rolo.scrollWidth > rolo.clientWidth) rolo.scrollLeft = roloX != null ? roloX : (rolo.scrollWidth - rolo.clientWidth) / 2;
     renderPainel();
     $('#marca-nome').textContent = estado && estado.identidade.nome ? estado.identidade.nome : 'editor de domínios e turnos';
     if (chaveFoco) {
@@ -239,7 +261,7 @@
         <div><small>Ações</small><b>${f.acoesPorTurno}<small> ${sinal(f.modAcoes)}</small></b></div>
       </div>
       <h3>Construções <small>${f.construcoesContam} de ${f.maxConstrucoes}</small></h3>
-      <div class="barra ${f.construcoesContam > f.maxConstrucoes ? 'cheia' : ''}"><i style="width:${pct}%"></i></div>
+      <div class="barra ${f.construcoesContam > f.maxConstrucoes ? 'cheia' : ''}"><i style="transform:scaleX(${pct / 100})"></i></div>
       <h3>Por turno</h3>
       <ul>
         ${f.mistico ? `<li><span>Renda mística</span><b>${f.nivel} LO</b></li>` : `<li><span>Impostos b/m/a</span><b>${esc([f.impostos.baixos, f.impostos.medios, f.impostos.altos].join(' / '))}</b></li>`}
@@ -277,22 +299,68 @@
       return `<div class="cartao ${id === banco.atual ? 'atual' : ''}"><div><b>${esc(d.identidade.nome || 'Sem nome')}</b><small>${esc(d.identidade.regente || 'sem regente')} · nível ${f.nivel} · ${esc(f.terreno.nome.toLowerCase())} · ${lo(d.tesouro)}${d.historico.length ? ' · ' + d.historico.length + ' turno(s)' : ''}</small></div>
         <div class="botoes" style="margin:0">${id === banco.atual ? '<span class="tag oficial">aberto</span>' : `<button class="btn peq" data-acao="trocar" data-id="${id}">Abrir</button>`}<button class="btn peq discreto" data-acao="duplicar" data-id="${id}">Duplicar</button><button class="btn peq discreto perigo" data-acao="excluir" data-id="${id}">${ic('lixo')} Excluir</button></div></div>`;
     }).join('')}</div>` : '';
-    const cartoes = P.map((p) => {
+    const cartao = (p) => {
       const esc0 = ui.escolhas[p.id] || (p.escolha ? p.escolha.opcoes[0].valor : '');
+      const terr = (ICS().terrenos || {})[((p.estado || {}).terreno || {}).principal || 'planicie'];
       return `<article class="cartao predef">
+        ${terr ? `<span class="predef-ic" aria-hidden="true">${icone(terr)}</span>` : ''}
         <div><span class="tag ${p.oficial ? 'oficial' : 'adicao'}">${p.oficial ? 'Oficial' : '[Adição]'}</span> <span class="pag">${esc(p.fonte)}</span></div>
         <h3>${esc(p.nome)}</h3>
         <p>${esc(p.resumo)}</p>
         ${p.escolha ? `<label class="campo" style="margin:4px 0 0"><span>${esc(p.escolha.rotulo)}</span><select data-acao-change="escolha-predef" data-id="${p.id}">${p.escolha.opcoes.map((o) => `<option value="${esc(o.valor)}" ${o.valor === esc0 ? 'selected' : ''}>${esc(o.rotulo)}</option>`).join('')}</select></label>` : ''}
         <div class="botoes"><button class="btn primario peq" data-acao="usar-predef" data-id="${p.id}">${p.id === 'zero' ? 'Começar do zero' : 'Usar este domínio'}</button>${p.textos && p.textos.length ? `<button class="btn discreto peq" data-acao="ler-predef" data-id="${p.id}">Ler no livro</button>` : ''}</div>
       </article>`;
-    }).join('');
-    return cab('Domínios', 'Escolha um domínio pronto dos livros ou comece um do zero. Depois edite tudo: nome, terreno, corte, construções e tropas. Cada domínio fica salvo neste navegador; use <b>Salvar</b> para levar o arquivo para outro computador.')
+    };
+    const oficiais = P.filter((p) => p.oficial);
+    const adicoes = P.filter((p) => !p.oficial);
+    const blocoMestre = !adicoes.length ? '' : ui.mestre
+      ? `<section class="so-mestre aberto" aria-label="Domínios só para o mestre">
+          <div class="so-mestre-cab"><h2 class="secao">Domínios das aventuras <small>só para o mestre</small></h2><button class="btn discreto peq" data-acao="esconder-mestre">${ic('olhoFechado')} Esconder de novo</button></div>
+          ${nota('adicao', '<b>[Adição]</b>: os livros descrevem estes lugares, mas não dão estatísticas de domínio. Os números são sugestão do app, tirada do texto; combine com a mesa.')}
+          <div class="grade-cartoes">${adicoes.map(cartao).join('')}</div></section>`
+      : `<section class="so-mestre" aria-label="Domínios só para o mestre">
+          <div class="so-mestre-aviso">${ic('olhoFechado')}
+            <div><b>Para o mestre apenas.</b> Se for um jogador, por favor, não clicar.
+            <p>${adicoes.length} domínios de aventuras do Livro das Buscas e da Dragão Brasil, com estatísticas sugeridas pelo app. Abrir revela segredos da história.</p></div>
+            <button class="btn" data-acao="revelar-mestre">Sou o mestre: mostrar</button></div></section>`;
+    return cab('Domínios','Escolha um domínio pronto dos livros ou comece um do zero. Depois edite tudo: nome, terreno, corte, construções e tropas. Cada domínio fica salvo neste navegador; use <b>Salvar</b> para levar o arquivo para outro computador.')
       + salvos
       + `<h2 class="secao">Começar um domínio</h2>`
-      + nota('adicao', '<b>[Adição]</b> marca domínios que os livros descrevem sem estatísticas de domínio. Os números são sugestão do app, a partir do texto; combine com o mestre.')
-      + `<div class="grade-cartoes">${cartoes}</div>`
+      + `<div class="grade-cartoes">${oficiais.map(cartao).join('')}</div>`
+      + blocoMestre
       + `<div class="botoes" style="margin-top:18px"><button class="btn" data-acao="abrir">${ic('abrir')} Abrir um arquivo .json</button></div>`;
+  }
+
+  function secVisao() {
+    const e = estado;
+    const f = ficha;
+    if (!G.visao) return cab('Visão do domínio', '') + nota('alerta', 'O desenho do mapa não carregou (js/visao.js).');
+    const sel = ui.visaoSel;
+    let det = '';
+    if (sel === '__corte') {
+      const sede = f.mistico ? (ICS().construcoes || {})['torre-de-estudos'] : (ICS().cortes || {})[f.corte.id];
+      det = `<div class="visao-det">${medalhaDe(sede, 'var(--tinta)', true)}<div class="visao-det-txt">
+        <h3>${f.mistico ? 'Sede do domínio místico' : 'Corte ' + esc(f.corte.nome.toLowerCase())}</h3>
+        <p class="meta">${esc(f.corte.efeito)} · manutenção ${lo(f.corte.manutencao)} por turno</p>
+        <p>${esc(f.corte.texto)}</p>
+        ${f.conselheiros.length ? `<p><b>Conselheiros:</b> ${f.conselheiros.map((c) => esc(c.meta.nome + (c.nome ? ` (${c.nome})` : '') + ', ' + nomePer(c.meta.pericia))).join('; ')}.</p>` : ''}
+        <div class="botoes"><button class="btn peq" data-acao="ir" data-secao="corte">Editar corte e povo ${ic('direita')}</button></div></div></div>`;
+    } else if (sel) {
+      const c = f.construcoes.find((x) => x.uid === sel);
+      if (c) {
+        det = `<div class="visao-det ${c.problemas.length ? 'com-prob' : ''}">${medalha(c, true)}<div class="visao-det-txt">
+          <h3>${esc(c.nome)} ${c.personalizada ? '<span class="tag adicao">própria</span>' : `<span class="tag per">${esc(nomePer(c.pericia))}</span>`}</h3>
+          <p class="meta">${c.custo != null && c.custo !== '' ? esc(c.custo) + ' LO · ' : ''}${esc(c.beneficio || 'sem benefício anotado')}</p>
+          ${c.problemas.map((p) => `<span class="prob">${esc(p)}</span>`).join('')}${c.notas.map((p) => `<span class="obs">${esc(p)}</span>`).join('')}
+          ${c.nota ? `<p class="obs">Nota: ${esc(c.nota)}</p>` : ''}
+          ${c.meta ? `<details><summary>Texto do livro</summary>${textoConstrucao(c.meta)}</details>` : ''}
+          <div class="botoes"><button class="btn peq" data-acao="ir" data-secao="construcoes">Editar em Construções ${ic('direita')}</button><button class="btn peq discreto perigo" data-acao="tirar-construcao" data-uid="${c.uid}">${ic('x')} Tirar do domínio</button></div></div></div>`;
+      }
+    }
+    if (!det) det = `<p class="dica visao-dica">${ic('info')} Toque numa construção para ver o que ela faz. A sede no centro mostra a corte.</p>`;
+    return cab('Visão do domínio', 'O domínio desenhado como um mapa: o terreno ao fundo, a sede no centro e cada construção no bairro da perícia que a ergue. Muralha, paliçada, torres, estradas e rio aparecem quando o domínio os tem.')
+      + `<figure class="mapa"><div class="mapa-rolo">${G.visao.svg(f, e, { sel })}</div><figcaption class="v-legenda">${G.visao.legenda(f, e)}<span class="v-leg-nota">${f.construcoesContam} de ${f.maxConstrucoes} construções${f.construcoes.some((c) => c.problemas.length) ? ' · <i class="v-leg-alerta"></i> com pendência' : ''}</span></figcaption></figure>`
+      + det;
   }
 
   function secDominio() {
@@ -323,7 +391,7 @@
     const e = estado;
     const f = ficha;
     const t = e.terreno;
-    const cartas = M.TERRENOS.map((x) => `<button class="radio-carta" data-acao="terreno" data-valor="${x.id}" aria-pressed="${t.principal === x.id}"><b>${esc(x.nome)}</b><span>Nível máx. ${x.max}${x.maxRaca ? ` (${x.maxRaca.max} ${x.maxRaca.raca === 'elfo' ? 'para elfos' : 'para anões'})` : ''} · potencial mágico ${x.potencial}</span></button>`).join('');
+    const cartas = M.TERRENOS.map((x) => `<button class="radio-carta com-ic" data-acao="terreno" data-valor="${x.id}" aria-pressed="${t.principal === x.id}">${medalhaDe((ICS().terrenos || {})[x.id], '#6a5420')}<span class="rc-txt"><b>${esc(x.nome)}</b><span>Nível máx. ${x.max}${x.maxRaca ? ` (${x.maxRaca.max} ${x.maxRaca.raca === 'elfo' ? 'para elfos' : 'para anões'})` : ''} · potencial mágico ${x.potencial}</span></span></button>`).join('');
     return cab('Terreno', 'O terreno principal limita o nível do domínio e o potencial mágico, e é pré-requisito de algumas construções (LB p. 289–290, Tabela 8-9).')
       + `<div class="radio-cartas">${cartas}</div>`
       + `<h2 class="secao">Modificadores</h2>
@@ -342,7 +410,7 @@
   function secCorte() {
     const e = estado;
     const f = ficha;
-    const cortes = M.CORTES.map((c) => `<button class="radio-carta" data-acao="corte" data-valor="${c.id}" aria-pressed="${e.corte === c.id}"><span class="num-grande">${c.manutencao} LO</span><b>${esc(c.nome)}</b><span>${esc(c.efeito)}</span><span style="margin-top:4px;color:var(--tinta-3)">${esc(c.texto)}</span></button>`).join('');
+    const cortes = M.CORTES.map((c) => `<button class="radio-carta com-ic" data-acao="corte" data-valor="${c.id}" aria-pressed="${e.corte === c.id}">${medalhaDe((ICS().cortes || {})[c.id], 'var(--tinta)')}<span class="rc-txt"><span class="num-grande">${c.manutencao} LO</span><b>${esc(c.nome)}</b><span>${esc(c.efeito)}</span><span style="margin-top:4px;color:var(--tinta-3)">${esc(c.texto)}</span></span></button>`).join('');
     const slots = [];
     for (let i = 0; i < Math.max(f.corte.conselheiros, e.conselheiros.length); i++) {
       const c = e.conselheiros[i] || { id: '', nome: '' };
@@ -377,7 +445,8 @@
     const qtd = estado.construcoes.filter((c) => c.id === meta.id).length;
     const falta = meta.req.filter((r) => !f.tem(r));
     const terrenos = f.leitura === 'tabela' && meta.terrenoTabela ? meta.terrenoTabela : meta.terreno;
-    const terrenoRuim = terrenos && !terrenos.includes(f.terreno.id) && !f.tem('povoado-afastado');
+    const povoadosLivres = estado.construcoes.filter((c) => c.id === 'povoado-afastado').length - f.construcoes.filter((c) => c.notas.some((n) => n.includes('Povoado Afastado'))).length;
+    const terrenoRuim = terrenos && !terrenos.includes(f.terreno.id) && povoadosLivres <= 0;
     const misticoRuim = f.mistico && !['misticismo', 'religiao'].includes(meta.pericia);
     if (qtd) return { cls: 'ja', txt: qtd > 1 ? `tem ×${qtd}` : 'já tem', ok: true };
     if (misticoRuim) return { cls: 'nao', txt: 'proibida em místico' };
@@ -399,13 +468,12 @@
       const campoL = (rot, prop, valor, tipo = 'text', ph = '') => `<label class="campo"><span>${rot}</span><input type="${tipo}" data-lista="construcoes" data-uid="${c.uid}" data-prop="${prop}" data-foco="c-${c.uid}-${prop}" ${tipo === 'number' ? 'data-tipo="num"' : ''} value="${esc(valor == null ? '' : valor)}" placeholder="${esc(ph)}"></label>`;
       const proprios = c.personalizada ? `<div class="extra-campos">${campoL('Nome', 'nome', c.nome)}<label class="campo"><span>Perícia</span>${nomeSel('pericia', c.pericia, [['', '—'], ...M.PERICIAS.slice(0, 5).map((p) => [p.id, p.nome])])}</label>${campoL('Custo (LO)', 'custo', c.custo, 'number')}${campoL('Benefício', 'beneficio', c.beneficio)}${campoL('Fortificação', 'fortificacao', c.fortificacao, 'number')}${campoL('Renda por turno', 'renda', c.renda, 'text', 'ex.: 1d6')}<label class="check"><input type="checkbox" data-lista="construcoes" data-uid="${c.uid}" data-prop="contaNoLimite" data-tipo="bool" ${c.contaNoLimite ? 'checked' : ''}> Conta no limite de construções</label></div>` : '';
       return `<div class="it ${c.problemas.length ? 'bloqueado' : ''}">
-        <div class="it-linha"><span class="titulo">${esc(c.nome)} ${c.personalizada ? '<span class="tag adicao">própria</span>' : `<span class="tag per">${esc(nomePer(c.pericia))}</span>`}</span>
+        <div class="it-linha com-med">${medalha(c)}<span class="titulo">${esc(c.nome)} ${c.personalizada ? '<span class="tag adicao">própria</span>' : `<span class="tag per">${esc(nomePer(c.pericia))}</span>`}</span>
           <span class="acoes-it"><span class="meta">${c.custo != null ? c.custo + ' LO' : '—'}</span><button class="btn discreto peq perigo" data-acao="tirar-construcao" data-uid="${c.uid}" aria-label="Tirar ${esc(c.nome)}">${ic('x')}</button></span>
           <span class="meta">${esc(c.beneficio)}</span></div>
-        ${c.problemas.length || c.notas.length ? `<div style="padding:0 14px 8px">${c.problemas.map((p) => `<span class="prob">${esc(p)}</span>`).join('')}${c.notas.map((p) => `<span class="obs">${esc(p)}</span>`).join('')}</div>` : ''}
+        ${c.problemas.length || c.notas.length || c.nota || c.beneficiario ? `<div class="it-obs">${c.beneficiario ? `<span class="obs">Beneficiário: ${esc(c.beneficiario)}</span>` : ''}${c.nota ? `<span class="obs">Nota: ${esc(c.nota)}</span>` : ''}${c.problemas.map((p) => `<span class="prob">${esc(p)}</span>`).join('')}${c.notas.map((p) => `<span class="obs">${esc(p)}</span>`).join('')}</div>` : ''}
         ${proprios}
-        <div class="extra-campos">${e.opcoes.grupo ? campoL('Beneficiário', 'beneficiario', c.beneficiario || '', 'text', 'quem recebe o benefício') : ''}${campoL('Nota', 'nota', c.nota || '', 'text', 'onde fica, quem cuida…')}</div>
-        ${c.meta ? `<details><summary>Texto do livro</summary>${textoConstrucao(c.meta)}</details>` : ''}
+        <details data-abre="m-${c.uid}" ${ui.abertos.has('m-' + c.uid) ? 'open' : ''}><summary>${c.meta ? 'Nota, texto do livro' : 'Nota'}${e.opcoes.grupo ? ' e beneficiário' : ''}</summary><div class="extra-campos">${e.opcoes.grupo ? campoL('Beneficiário', 'beneficiario', c.beneficiario || '', 'text', 'quem recebe o benefício') : ''}${campoL('Nota', 'nota', c.nota || '', 'text', 'onde fica, quem cuida…')}</div>${c.meta ? textoConstrucao(c.meta) : ''}</details>
       </div>`;
     }).join('');
 
@@ -421,9 +489,9 @@
       return `<h3 style="margin:18px 0 6px">${esc(p.nome)} <small>perícia para construir</small></h3><div class="lista-itens">${itens.map(({ c, nivel }) => {
         const s = situacaoCatalogo(c);
         const benef = f.leitura === 'descricao' && c.desc ? c.desc : c.beneficio;
-        return `<div class="it recuo-${Math.min(2, nivel)} ${s.cls === 'ja' ? 'tem' : ''} ${s.cls === 'nao' ? 'bloqueado' : ''}"><div class="it-linha"><span class="titulo">${esc(c.nome)}</span>
+        return `<div class="it recuo-${Math.min(2, nivel)} ${s.cls === 'ja' ? 'tem' : ''} ${s.cls === 'nao' ? 'bloqueado' : ''}"><div class="it-linha com-med">${medalha(c)}<span class="titulo">${esc(c.nome)}</span>
           <span class="acoes-it"><span class="estado-c ${s.cls}">${esc(s.txt)}</span><span class="meta" style="min-width:48px;text-align:right">${c.custo} LO</span><button class="btn peq" data-acao="por-construcao" data-id="${c.id}">${ic('mais')} Pôr</button></span>
-          <span class="meta">${esc(benef)}</span></div><details><summary>Texto do livro</summary>${textoConstrucao(c)}</details></div>`;
+          <span class="meta">${esc(benef)}</span></div><details data-abre="k-${c.id}" ${ui.abertos.has('k-' + c.id) ? 'open' : ''}><summary>Texto do livro</summary>${textoConstrucao(c)}</details></div>`;
       }).join('')}</div>`;
     }).join('');
 
@@ -444,7 +512,7 @@
     const linhas = f.tropas.map((u) => {
       const inp = (prop, valor, tipo = 'text', w = 80) => `<input type="${tipo}" style="width:${w}px;min-height:34px;padding:4px 8px" data-lista="tropas" data-uid="${u.uid}" data-prop="${prop}" data-foco="t-${u.uid}-${prop}" ${tipo === 'number' ? 'data-tipo="num" step="0.25"' : ''} value="${esc(valor == null ? '' : valor)}">`;
       const proprio = !u.meta;
-      return `<tr><td>${proprio ? inp('nome', u.nome, 'text', 160) : `<b>${esc(u.nome)}</b>${u.temporaria ? ' <span class="tag">até o fim do turno</span>' : ''}${u.nota ? `<br><small class="obs">${esc(u.nota)}</small>` : ''}`}</td>
+      return `<tr><td>${proprio ? inp('nome', u.nome, 'text', 160) : `<span class="t-nome">${icone((ICS().unidades || {})[u.id], 'ico-t')}<b>${esc(u.nome)}</b></span>${u.temporaria ? ' <span class="tag">até o fim do turno</span>' : ''}${u.nota ? `<br><small class="obs">${esc(u.nota)}</small>` : ''}`}</td>
         <td>${passador('qtd-tropa', u.qtd, { min: 0, extra: `data-uid="${u.uid}"` })}</td>
         <td class="n">${proprio ? inp('manutencao', u.manutencao, 'number', 70) : lo(u.manutencao)}</td>
         <td class="n">${proprio ? inp('poder', u.poder, 'number', 60) : dec(u.poder)}</td>
@@ -454,7 +522,7 @@
     }).join('');
     const cat = M.UNIDADES.map((u) => {
       const temC = !u.construcao || f.tem(u.construcao);
-      return `<button class="radio-carta" data-acao="por-tropa" data-id="${u.id}"><span class="num-grande">${u.poder === 0.5 ? '½' : u.poder}</span><b>${esc(u.nome)}</b><span>${u.construcao ? `Recruta: ${esc(nomeC(u.construcao))} ${temC ? '✓' : '(não tem)'}` : 'Ação Convocar Camponeses'} · custo ${u.custo != null ? u.custo + ' LO' : '—'} · manut. ${lo(u.manutencao)}</span><span>Desl. ${u.desl} · Def. ${u.defesa} · Dano ${u.dano}</span></button>`;
+      return `<button class="radio-carta com-ic" data-acao="por-tropa" data-id="${u.id}">${medalhaDe((ICS().unidades || {})[u.id], 'var(--guerra)')}<span class="rc-txt"><span class="num-grande">${u.poder === 0.5 ? '½' : u.poder}</span><b>${esc(u.nome)}</b><span>${u.construcao ? `Recruta: ${esc(nomeC(u.construcao))} ${temC ? '✓' : '(não tem)'}` : 'Ação Convocar Camponeses'} · custo ${u.custo != null ? u.custo + ' LO' : '—'} · manut. ${lo(u.manutencao)}</span><span>Desl. ${u.desl} · Def. ${u.defesa} · Dano ${u.dano}</span></span></button>`;
     }).join('');
     return cab('Tropas', 'Cada unidade representa dez combatentes. Defendem o domínio (o Poder pesa nas batalhas) e acompanham o regente em aventuras como capangas, até o nível do domínio em unidades, uma cena cada (LB p. 298).')
       + (linhas ? `<div class="rolavel cartao" style="padding:6px 10px"><table class="tabela"><thead><tr><th>Tropa</th><th>Qtd.</th><th class="n">Manut.</th><th class="n">Poder</th><th>Desl.</th><th>Def.</th><th>Dano</th><th class="n">Manut. total</th><th class="n">Poder total</th><th></th></tr></thead><tbody>${linhas}</tbody>
@@ -601,7 +669,8 @@
       html += `<div class="botoes"><button class="btn" data-acao="conseq" data-i="${i}" ${ev.conseqFeitas && ev.conseqFeitas.includes(i) ? 'disabled' : ''}>${esc(c.rotulo)}</button></div>`;
     });
     if (meta.pericias.length) html += nota('info', `Para resolver: gaste uma ação de domínio na etapa 3 (Resolver evento) com ${meta.pericias.map(nomePer).join(' ou ')}, CD ${25 + f.nivel}. Se falhar ou não fizer nada, aplique a consequência acima.`);
-    if (meta.batalha) html += painelBatalha(meta);
+    if (meta.batalha && meta.id === 'bandidos') html += nota('info', 'Para derrotar os bandidos, gaste uma ação de domínio na etapa 3 (Resolver evento → Bandidos) e vença a batalha. Enquanto isso, registre-os acima: a popularidade cai 1 no fim de cada turno.');
+    else if (meta.batalha) html += painelBatalha(meta);
     html += `<div class="botoes"><button class="btn primario" data-acao="etapa" data-valor="2">Ir para impostos ${ic('direita')}</button><button class="btn discreto" data-acao="limpar-evento">Trocar o evento</button></div>`;
     return html;
   }
@@ -610,35 +679,51 @@
     return M.EVENTOS.find((ev) => x >= ev.de && x <= ev.ate);
   }
 
-  function painelBatalha(meta) {
+  function batalhaDe(chave) {
+    const t = estado.turno;
+    return chave === 'bandidos' ? t.batalhaBandidos : t.evento && t.evento.batalha;
+  }
+  function painelBatalha(meta, chave = 'evento') {
     const e = estado;
     const f = ficha;
     const t = e.turno;
-    const b = t.evento.batalha || (t.evento.batalha = { poderInimigo: '', guerraInimigo: '', guerra: f.pericias.guerra.base, poder: f.poderTotal, fortificacao: f.fortificacao, aliados: { iniciante: 0, veterano: 0, campeao: 0, lenda: 0 }, d20r: '', d20i: '', resultado: null });
+    const ehAcao = chave === 'bandidos';
+    let b = batalhaDe(chave);
+    if (!b) {
+      // Bandidos: é uma ação de domínio do regente (conselheiro e modificadores de ação contam) e ele ataca, então a Fortificação não entra
+      const guerra = ehAcao ? f.pericias.guerra.total + f.modAcoes + t.modAcoes + (t.corteNaoPaga ? -5 : 0) : f.pericias.guerra.base;
+      b = { poderInimigo: '', guerraInimigo: '', guerra, poder: f.poderTotal, fortificacao: ehAcao ? 0 : f.fortificacao, aliados: { iniciante: 0, veterano: 0, campeao: 0, lenda: 0 }, d20r: '', d20i: '', resultado: null };
+      if (ehAcao) t.batalhaBandidos = b; else t.evento.batalha = b;
+    }
     const poderAliados = M.PODER_PATAMAR.reduce((s, p) => s + (Number(b.aliados[p.id]) || 0) * p.poder, 0);
     const nosso = (Number(b.poder) || 0) + poderAliados;
     const deles = Number(b.poderInimigo) || 0;
     const dif = nosso - deles;
     const bonusR = (Number(b.guerra) || 0) + (Number(b.fortificacao) || 0) + Math.max(0, dif);
     const bonusI = (Number(b.guerraInimigo) || 0) + Math.max(0, -dif);
-    const inp = (prop, valor, w = 90) => `<input type="number" style="width:${w}px" data-batalha="${prop}" data-foco="bat-${prop}" value="${esc(valor)}">`;
+    const inp = (prop, valor) => `<input type="number" data-batalha="${prop}" data-chave="${chave}" data-foco="bat-${chave}-${prop}" value="${esc(valor)}">`;
     let res = '';
     if (b.resultado) {
       const r = b.resultado;
-      res = `<div class="rolagem-res"><span class="valor">${r.totalR}</span><span>contra</span><span class="valor">${r.totalI}</span><span><b class="${r.vence ? 'sucesso' : 'falha'}">${esc(r.texto)}</b></span>${r.aplicado ? '<span class="sucesso">aplicado</span>' : r.empate ? '' : '<button class="btn peq primario" data-acao="aplicar-batalha">Aplicar consequências</button>'}</div>`;
+      res = `<div class="rolagem-res"><span class="valor">${r.totalR}</span><span>contra</span><span class="valor">${r.totalI}</span><span><b class="${r.vence ? 'sucesso' : 'falha'}">${esc(r.texto)}</b></span>${r.aplicado ? '<span class="sucesso">aplicado</span>' : r.empate ? '' : `<button class="btn peq primario" data-acao="aplicar-batalha" data-chave="${chave}">Aplicar consequências</button>`}</div>`;
     }
-    return `<div class="cartao"><h3>${ic('espadas')} Batalha <span class="pag">LB p. 303</span></h3>
-      <p class="dica">Teste oposto de Guerra entre o regente e o líder inimigo. Quem tem mais Poder soma a diferença; o regente soma a Fortificação. Empate: vence o maior bônus (LB p. 179).</p>
-      <div class="acao-form">
-        <label class="campo"><span>Poder inimigo (${esc(meta.batalha.poder.replace('nivel', 'nível').replace('×', ' × '))})</span><span class="botoes" style="margin:0">${inp('poderInimigo', b.poderInimigo, 80)}<button class="btn peq" data-acao="rolar-batalha" data-valor="poder">${ic('dado')}</button></span></label>
-        <label class="campo"><span>Guerra do líder (${esc(meta.batalha.guerra)})</span><span class="botoes" style="margin:0">${inp('guerraInimigo', b.guerraInimigo, 80)}<button class="btn peq" data-acao="rolar-batalha" data-valor="guerra">${ic('dado')}</button></span></label>
-        <label class="campo"><span>Guerra do regente</span>${inp('guerra', b.guerra)}<small>Conselheiro só conta se for ação de domínio.</small></label>
-        <label class="campo"><span>Poder das tropas</span>${inp('poder', b.poder)}</label>
-        <label class="campo"><span>Fortificação</span>${inp('fortificacao', b.fortificacao)}</label>
+    return `<div class="cartao"><h3>${ic('espadas')} ${ehAcao ? 'Ação: enfrentar os bandidos' : 'Batalha'} <span class="pag">LB p. 303</span></h3>
+      <p class="dica">${ehAcao ? 'Enfrentar os bandidos gasta uma ação de domínio: teste oposto de Guerra, com o treino do conselheiro e os modificadores de ação. A Fortificação defende o domínio de ataques; aqui é o regente quem ataca, então ela começa em 0 (o mestre pode mudar).' : 'Teste oposto de Guerra entre o regente e o líder inimigo. Quem tem mais Poder soma a diferença; o regente soma a Fortificação.'} Empate: vence o maior bônus (LB p. 178).</p>
+      <div class="bat-grade">
+        <fieldset class="bat-col"><legend>Inimigo</legend>
+          <label class="campo"><span>Poder <small>(${esc(meta.batalha.poder.replace('nivel', 'nível').replace('×', ' × '))})</small></span><span class="com-dado">${inp('poderInimigo', b.poderInimigo)}<button class="btn peq" data-acao="rolar-batalha" data-valor="poder" data-chave="${chave}" aria-label="Rolar o Poder inimigo">${ic('dado')}</button></span></label>
+          <label class="campo"><span>Guerra do líder <small>(${esc(meta.batalha.guerra)})</small></span><span class="com-dado">${inp('guerraInimigo', b.guerraInimigo)}<button class="btn peq" data-acao="rolar-batalha" data-valor="guerra" data-chave="${chave}" aria-label="Rolar a Guerra do líder">${ic('dado')}</button></span></label>
+        </fieldset>
+        <fieldset class="bat-col"><legend>Regente</legend>
+          <label class="campo"><span>Guerra <small>${ehAcao ? '(com conselheiro e mods. de ação)' : '(sem conselheiro: não é ação)'}</small></span>${inp('guerra', b.guerra)}</label>
+          <div class="linha-campos dupla"><label class="campo"><span>Poder das tropas</span>${inp('poder', b.poder)}</label><label class="campo"><span>Fortificação</span>${inp('fortificacao', b.fortificacao)}</label></div>
+        </fieldset>
+        <fieldset class="bat-col"><legend>Aliados <small>Poder por patamar</small></legend>
+          <div class="linha-campos dupla">${M.PODER_PATAMAR.map((p) => `<label class="campo"><span>${esc(p.nome.split(' (')[0])} <small>(+${p.poder})</small></span><input type="number" min="0" data-batalha="aliados.${p.id}" data-chave="${chave}" data-foco="bat-${chave}-al-${p.id}" value="${esc(b.aliados[p.id])}"></label>`).join('')}</div>
+        </fieldset>
       </div>
-      <p class="dica" style="margin:4px 0">Personagens que ajudam dão Poder pelo patamar: ${M.PODER_PATAMAR.map((p) => `${esc(p.nome)} <input type="number" min="0" style="width:56px;min-height:32px;padding:2px 6px" data-batalha="aliados.${p.id}" data-foco="bat-al-${p.id}" value="${esc(b.aliados[p.id])}">`).join(' ')}</p>
       <div class="acao-resumo"><span>Poder: <b>${dec(nosso)}</b> contra <b>${dec(deles)}</b></span><span>Regente: <b>${sinal(bonusR)}</b></span><span>Inimigo: <b>${sinal(bonusI)}</b></span></div>
-      <div class="botoes"><label class="campo" style="margin:0;width:110px"><span>d20 do regente</span>${inp('d20r', b.d20r, 100)}</label><label class="campo" style="margin:0;width:110px"><span>d20 do inimigo</span>${inp('d20i', b.d20i, 100)}</label><button class="btn primario" data-acao="lutar" data-br="${bonusR}" data-bi="${bonusI}">${ic('dado')} Resolver a batalha</button></div>
+      <div class="botoes bat-rolar"><label class="campo"><span>d20 do regente <small>vazio = rolar</small></span>${inp('d20r', b.d20r)}</label><label class="campo"><span>d20 do inimigo</span>${inp('d20i', b.d20i)}</label><button class="btn primario" data-acao="lutar" data-chave="${chave}" data-br="${bonusR}" data-bi="${bonusI}">${ic('dado')} ${ehAcao ? 'Atacar os bandidos (gasta a ação)' : 'Resolver a batalha'}</button></div>
       ${res}</div>`;
   }
 
@@ -657,7 +742,7 @@
       f.rendas.filter((r) => !r.sempre).forEach((r) => extras.push(`${r.fonte}: ${r.dados}`));
       t.ajustesRenda.forEach((a) => extras.push(`${a.fonte}: ${a.sinal > 0 ? '+' : '–'}${a.dados}`));
       if (e.eventosAtivos.some((a) => a.id === 'corrupcao')) extras.push('Corrupção: –1d6');
-      if (e.caravana) extras.push(`Caravana de ${e.caravana.dados} dado(s) volta (Nobreza CD ${20 + e.caravana.dados})`);
+      if (e.caravana && e.caravana.turno !== t.numero) extras.push(`Caravana de ${e.caravana.dados} dado(s) volta (Nobreza CD ${20 + e.caravana.dados})`);
       if (extras.length) html += `<p class="dica">Também entram: ${esc(extras.join(' · '))}.</p>`;
       html += `<div class="botoes"><button class="btn primario" data-acao="rolar-impostos">${ic('dado')} Rolar os ganhos</button></div>`;
       return html;
@@ -699,12 +784,13 @@
     if (t.acoes.length) html += `<ol class="log">${t.acoes.map((x) => `<li>${esc(x.resumo)}</li>`).join('')}</ol>`;
     if (usadas >= limite) return html + nota('info', 'As ações deste turno acabaram. Encerre o turno.');
 
-    const tipos = [...M.ACOES.filter((x) => x.id !== 'caravana' || f.tem('caravancara')), { id: 'outra', nome: 'Outra ação (livre)' }];
+    const tipos = [...M.ACOES.filter((x) => (x.id !== 'caravana' || f.tem('caravancara')) && !(f.mistico && x.id === 'convocar-camponeses')), { id: 'outra', nome: 'Outra ação (livre)' }];
     let params = '';
     let per = null;
     let cd = null;
     let extra = 0;
     let custo = '';
+    let batalhaAcao = null;
     const sel = (nome, opcoes, valor) => `<select data-ui-acao="${nome}">${opcoes.map(([v, r]) => `<option value="${esc(v)}" ${String(valor) === String(v) ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`;
     const num = (nome, valor, min, max) => `<input type="number" data-ui-acao="${nome}" data-foco="acao-${nome}" value="${esc(valor)}" ${min != null ? `min="${min}"` : ''} ${max != null ? `max="${max}"` : ''}>`;
     switch (a.tipo) {
@@ -719,7 +805,8 @@
       case 'aumentar-corte': {
         per = 'nobreza'; cd = 20;
         params = `<label class="campo"><span>O que fazer</span>${sel('modoCorte', [['aumentar', 'Aumentar a corte (1 LO)'], ['trocar', 'Trocar um conselheiro (0 LO)'], ['diminuir', 'Diminuir a corte (0 LO)']], a.modoCorte)}</label>`;
-        if (a.modoCorte === 'trocar') params += `<label class="campo"><span>Vaga</span>${sel('slot', Array.from({ length: Math.max(1, f.corte.conselheiros) }, (_, i) => [i, `Conselheiro ${i + 1}: ${e.conselheiros[i] && CONSELHEIRO[e.conselheiros[i].id] ? CONSELHEIRO[e.conselheiros[i].id].nome : 'vazio'}`]), a.slot)}</label><label class="campo"><span>Novo conselheiro</span>${sel('conselheiro', M.CONSELHEIROS.map((c) => [c.id, `${c.nome} (${nomePer(c.pericia)})`]), a.conselheiro)}</label>`;
+        if (a.modoCorte === 'trocar' && !f.corte.conselheiros) params += nota('info', 'Uma corte inexistente ou pobre não tem conselheiros para trocar (LB p. 290).');
+        else if (a.modoCorte === 'trocar') params += `<label class="campo"><span>Vaga</span>${sel('slot', Array.from({ length: f.corte.conselheiros }, (_, i) => [i, `Conselheiro ${i + 1}: ${e.conselheiros[i] && CONSELHEIRO[e.conselheiros[i].id] ? CONSELHEIRO[e.conselheiros[i].id].nome : 'vazio'}`]), a.slot)}</label><label class="campo"><span>Novo conselheiro</span>${sel('conselheiro', M.CONSELHEIROS.map((c) => [c.id, `${c.nome} (${nomePer(c.pericia)})`]), a.conselheiro)}</label>`;
         custo = a.modoCorte === 'aumentar' ? '1 LO' : '0 LO';
         break;
       }
@@ -738,14 +825,15 @@
       }
       case 'resolver-evento': {
         const evs = [];
-        if (t.evento && t.evento.id && !t.evento.resolvido) evs.push([t.evento.id, M.EVENTOS.find((x) => x.id === t.evento.id).nome + ' (deste turno)']);
-        e.eventosAtivos.forEach((x) => { if (!evs.some((y) => y[0] === x.id)) evs.push([x.id, x.nome + ' (em andamento)']); });
+        const resolvivel = (id) => { const m = M.EVENTOS.find((x) => x.id === id); return m && (m.pericias.length || m.id === 'bandidos'); };
+        if (t.evento && t.evento.id && !t.evento.resolvido && resolvivel(t.evento.id)) evs.push([t.evento.id, M.EVENTOS.find((x) => x.id === t.evento.id).nome + ' (deste turno)']);
+        e.eventosAtivos.forEach((x) => { if (!evs.some((y) => y[0] === x.id) && resolvivel(x.id)) evs.push([x.id, x.nome + ' (em andamento)']); });
         const alvo = evs.find((x) => x[0] === a.evento) ? a.evento : (evs[0] || [''])[0];
         const meta = M.EVENTOS.find((x) => x.id === alvo);
-        const pers = meta ? (meta.pericias.length ? meta.pericias : meta.batalha ? ['guerra'] : []) : [];
+        const pers = meta ? meta.pericias : [];
         per = pers.includes(a.pericia) ? a.pericia : pers[0] || null;
         params = evs.length ? `<label class="campo"><span>Evento</span>${sel('evento', evs, alvo)}</label>${pers.length ? `<label class="campo"><span>Perícia</span>${sel('pericia', pers.map((p) => [p, nomePer(p)]), per)}</label>` : ''}` : nota('info', 'Nenhum evento para resolver.');
-        if (meta && meta.batalha) params += nota('info', 'Bandidos se resolvem com uma batalha: use o painel de batalha da etapa 1 e marque a ação aqui.');
+        if (meta && meta.id === 'bandidos') batalhaAcao = meta;
         cd = 25 + f.nivel; custo = '—';
         break;
       }
@@ -763,8 +851,9 @@
       <label class="campo"><span>Ação</span>${sel('tipo', tipos.map((x) => [x.id, x.nome]), a.tipo)}</label>${params}
       ${per ? `<label class="campo"><span>Outros modificadores</span>${num('outros', a.outros)}<small>Ajuda de outro personagem, bônus do mestre…</small></label><label class="campo"><span>d20 (vazio = rolar)</span>${num('d20', a.d20, 1, 20)}</label>` : ''}
     </div>
-    <div class="acao-resumo">${per ? `<span>Teste: <b>${esc(nomePer(per))} ${sinal(bonus)}</b></span><span>CD <b>${cd}</b></span>` : a.tipo !== 'outra' ? '<span>Sem teste</span>' : ''}${custo ? `<span>Custo: <b>${esc(custo)}</b></span>` : ''}<span>Tesouro: <b>${lo(e.tesouro)}</b></span></div>
-    <div class="botoes"><button class="btn primario" data-acao="fazer-acao" data-per="${per || ''}" data-cd="${cd || ''}" data-bonus="${bonus == null ? '' : bonus}">${ic('dado')} Fazer a ação</button></div></div>`;
+    <div class="acao-resumo">${per ? `<span>Teste: <b>${esc(nomePer(per))} ${sinal(bonus)}</b></span><span>CD <b>${cd}</b></span>` : batalhaAcao ? '<span>Teste: <b>batalha de Guerra</b>, logo abaixo</span>' : a.tipo !== 'outra' ? '<span>Sem teste</span>' : ''}${custo ? `<span>Custo: <b>${esc(custo)}</b></span>` : ''}<span>Tesouro: <b>${lo(e.tesouro)}</b></span></div>
+    ${batalhaAcao ? '' : `<div class="botoes"><button class="btn primario" data-acao="fazer-acao" data-per="${per || ''}" data-cd="${cd || ''}" data-bonus="${bonus == null ? '' : bonus}">${ic('dado')} Fazer a ação</button></div>`}</div>`;
+    if (batalhaAcao) html += painelBatalha(batalhaAcao, 'bandidos');
     return html;
   }
 
@@ -821,6 +910,7 @@
           nome = 'Diminuir a corte';
           if (rolarTeste()) msgs.push(R.mudarCorte(e, -1));
         } else {
+          if (!f.corte.conselheiros) return voo('Uma corte inexistente ou pobre não tem conselheiros para trocar.');
           nome = 'Trocar conselheiro';
           if (rolarTeste()) {
             const i = Number(a.slot) || 0;
@@ -864,9 +954,10 @@
         break;
       }
       case 'resolver-evento': {
-        const alvo = a.evento || (t.evento && t.evento.id) || (e.eventosAtivos[0] || {}).id;
+        const comTeste = (id) => { const m = M.EVENTOS.find((x) => x.id === id); return m && m.pericias.length ? id : null; };
+        const alvo = comTeste(a.evento) || comTeste(t.evento && !t.evento.resolvido && t.evento.id) || e.eventosAtivos.map((x) => comTeste(x.id)).find(Boolean);
         const meta = M.EVENTOS.find((x) => x.id === alvo);
-        if (!meta) return voo('Nenhum evento para resolver.');
+        if (!meta) return voo('Nenhum evento para resolver com um teste.');
         nome = 'Resolver ' + meta.nome.toLowerCase();
         if (!per) { msgs.push('Marcado como ação gasta.'); break; }
         if (rolarTeste()) {
@@ -881,7 +972,7 @@
         const n = Math.max(1, Math.min(f.nivel, Number(a.dados) || 1));
         const r = R.rolar(n + 'd4');
         if (!pagar(r.total)) return;
-        e.caravana = { dados: n, gasto: r.total };
+        e.caravana = { dados: n, gasto: r.total, turno: t.numero };
         msgs.push(`Caravana com ${n}d4 = ${r.total} LO (${r.texto}). Volta na próxima etapa de impostos.`);
         break;
       }
@@ -919,15 +1010,16 @@
     const sup = [
       { id: 's-santa', titulo: 'Ilha de Santa Sicária', pagina: 'LdB p. 27–28', chaves: ['santaSicaria', 'formulaDaPaz', 'pracaDaBeata'] },
       { id: 's-ruinas', titulo: 'Domínio de Ruínas', pagina: 'DB p. 12', chaves: ['ruinas'] },
-      { id: 's-gedevan', titulo: 'Baronato de Gedevan', pagina: 'LdB p. 65–66', chaves: ['gedevanBaronato', 'gedevanHereot', 'gedevanEpilogo'] },
-      { id: 's-corevan', titulo: 'Corevan', pagina: 'DB p. 35', chaves: ['terrasDeAventura', 'corevan'] },
-      { id: 's-kregald', titulo: 'Kregald', pagina: 'DB p. 36', chaves: ['kregald'] },
-      { id: 's-fontine', titulo: 'Fontine', pagina: 'DB p. 38', chaves: ['fontine'] },
+      { id: 's-gedevan', mestre: true, titulo: 'Baronato de Gedevan', pagina: 'LdB p. 65–66', chaves: ['gedevanBaronato', 'gedevanHereot', 'gedevanEpilogo'] },
+      { id: 's-corevan', mestre: true, titulo: 'Corevan', pagina: 'DB p. 35', chaves: ['terrasDeAventura', 'corevan'] },
+      { id: 's-kregald', mestre: true, titulo: 'Kregald', pagina: 'DB p. 36', chaves: ['kregald'] },
+      { id: 's-fontine', mestre: true, titulo: 'Fontine', pagina: 'DB p. 38', chaves: ['fontine'] },
     ].map((s) => ({ ...s, grupo: 'Domínios dos suplementos', texto: s.chaves.map((k) => T.suplementos[k]).join('\n\n') }));
     return [...caps, ...sup];
   }
   function secRegras() {
-    const todas = fontesRegras();
+    const todas = fontesRegras().filter((s) => ui.mestre || !s.mestre);
+    const ocultas = fontesRegras().some((s) => s.mestre) && !ui.mestre;
     const termo = ui.buscaRegras.trim();
     const lista = termo ? todas.filter((s) => (s.titulo + ' ' + s.texto).toLowerCase().includes(termo.toLowerCase())) : todas;
     const atual = lista.find((s) => s.id === ui.regra) || lista[0];
@@ -939,7 +1031,7 @@
     }).join('');
     return cab('Regras', 'O capítulo de Domínios do livro básico (LB p. 288–304) inteiro, com as observações do conversor, e os trechos dos suplementos usados pelos domínios predefinidos.')
       + `<div class="filtros"><input type="search" data-ui="buscaRegras" data-foco="busca-r" value="${esc(ui.buscaRegras)}" placeholder="Buscar nas regras (ex.: caravana, revolta, castelo)"></div>`
-      + `<div class="regras-layout"><nav class="regras-indice">${indice || '<p class="dica">Nada encontrado.</p>'}</nav>`
+      + `<div class="regras-layout"><nav class="regras-indice">${indice || '<p class="dica">Nada encontrado.</p>'}${ocultas ? `<div class="grupo">Só para o mestre</div><button class="regras-mestre" data-acao="revelar-mestre">${ic('olhoFechado')}<span><b>Domínios das aventuras.</b> Para o mestre apenas. Se for um jogador, por favor, não clicar.</span></button>` : ''}</nav>`
       + (atual ? `<article class="regras-texto texto-regra"><h2>${esc(atual.titulo)}</h2><p class="pag">${esc(atual.grupo)} · ${esc(atual.pagina)}</p>${md(atual.texto, termo)}</article>` : '') + '</div>';
   }
 
@@ -950,7 +1042,7 @@
     const divergentes = M.CONSTRUCOES.filter((c) => c.desc);
     return cab('Exportar', 'A página 1 do PDF tem os mesmos campos da Ficha de Domínio oficial (LB p. 335), mais o Tesouro, que a oficial não tem. Os campos continuam editáveis em qualquer leitor de PDF.')
       + `<h2 class="secao">Anexos</h2>
-        ${[['identidade', 'Identidade e notas'], ['resumo', 'Resumo calculado e avisos'], ['acoes', 'Ações de domínio com os bônus do regente'], ['construcoes', 'Texto completo das construções'], ['regras', 'Regras rápidas (turno, impostos, eventos, batalhas)'], ['historico', 'Histórico de turnos']].map(([k, r]) => `<label class="check"><input type="checkbox" data-pdf="${k}" ${o[k] ? 'checked' : ''}> ${r}</label>`).join('')}
+        ${[['visao', 'Visão do domínio: o mapa ilustrado, numa página'], ['identidade', 'Identidade e notas'], ['resumo', 'Resumo calculado e avisos'], ['acoes', 'Ações de domínio com os bônus do regente'], ['construcoes', 'Texto completo das construções'], ['regras', 'Regras rápidas (turno, impostos, eventos, batalhas)'], ['historico', 'Histórico de turnos']].map(([k, r]) => `<label class="check"><input type="checkbox" data-pdf="${k}" ${o[k] ? 'checked' : ''}> ${r}</label>`).join('')}
         <div class="botoes" style="margin-top:14px"><button class="btn primario" data-acao="baixar-pdf">${ic('baixar')} Baixar PDF editável</button><button class="btn" data-acao="salvar-json">${ic('salvar')} Salvar .json</button></div>
         ${f.avisos.length ? nota('pendente', `<b>${f.avisos.length} aviso(s)</b> de regra; o PDF sai mesmo assim e os avisos vão para o anexo.`) : ''}`
       + `<h2 class="secao">Quando o livro se contradiz</h2>
@@ -960,7 +1052,7 @@
         <tr><td><b>Castelo (Fortificação)</b></td><td>Forte passa a +5</td><td>+10</td></tr><tr><td><b>Mina (terreno)</b></td><td>Só montanha</td><td>Montanha ou subterrâneo</td></tr></tbody></table></div>`;
   }
 
-  const SECAO_FN = { inicio: secInicio, dominio: secDominio, terreno: secTerreno, corte: secCorte, construcoes: secConstrucoes, tropas: secTropas, regente: secRegente, turno: secTurno, historico: secHistorico, regras: secRegras, exportar: secExportar };
+  const SECAO_FN = { inicio: secInicio, visao: secVisao, dominio: secDominio, terreno: secTerreno, corte: secCorte, construcoes: secConstrucoes, tropas: secTropas, regente: secRegente, turno: secTurno, historico: secHistorico, regras: secRegras, exportar: secExportar };
 
   // ---------- caminhos no estado ----------
   function definir(obj, caminho, valor) {
@@ -1003,15 +1095,16 @@
       case 'usar-predef': {
         const p = P.find((x) => x.id === d.id);
         novoDominio(R.aplicarPredefinido(d.id, ui.escolhas[d.id]));
-        ui.secao = 'dominio'; foco = true;
+        ui.secao = 'visao'; ui.visaoSel = null; foco = true;
         voo(`${p.nome} criado. Tudo pode ser editado.`);
         break;
       }
       case 'ler-predef': {
         const mapa = { 'santa-sicaria': 's-santa', ruinas: 's-ruinas', gedevan: 's-gedevan', corevan: 's-corevan', kregald: 's-kregald', fontine: 's-fontine' };
+        if (P.some((x) => x.id === d.id && !x.oficial)) ui.mestre = true;
         ui.regra = mapa[d.id]; ui.buscaRegras = ''; ui.secao = 'regras'; foco = true; break;
       }
-      case 'trocar': banco.atual = d.id; estado = banco.dominios[d.id]; ui.secao = 'dominio'; salvar(); foco = true; break;
+      case 'trocar': banco.atual = d.id; estado = banco.dominios[d.id]; ui.secao = 'visao'; ui.visaoSel = null; salvar(); foco = true; break;
       case 'duplicar': {
         const copia = JSON.parse(JSON.stringify(banco.dominios[d.id]));
         copia.identidade.nome = (copia.identidade.nome || 'Domínio') + ' (cópia)';
@@ -1054,7 +1147,10 @@
         voo(s ? `${m.nome} posta, mas: ${s.problemas.join(' ')}` : `${m.nome} posta no domínio.`);
         break;
       }
-      case 'tirar-construcao': e.construcoes = e.construcoes.filter((c) => c.uid !== d.uid); break;
+      case 'tirar-construcao': e.construcoes = e.construcoes.filter((c) => c.uid !== d.uid); if (ui.visaoSel === d.uid) ui.visaoSel = null; break;
+      case 'visao-sel': ui.visaoSel = ui.visaoSel === d.uid ? null : d.uid; break;
+      case 'revelar-mestre': ui.mestre = true; break;
+      case 'esconder-mestre': ui.mestre = false; break;
       case 'construcao-propria': e.construcoes.push({ uid: R.uid(), id: null, nome: 'Nova construção', pericia: '', custo: '', beneficio: '', fortificacao: 0, renda: '', contaNoLimite: true }); break;
       case 'por-tropa': {
         const u = e.tropas.find((x) => x.id === d.id && !x.temporaria);
@@ -1107,13 +1203,14 @@
         break;
       }
       case 'rolar-batalha': {
-        const meta = M.EVENTOS.find((x) => x.id === e.turno.evento.id);
-        const bt = e.turno.evento.batalha;
+        const meta = M.EVENTOS.find((x) => x.id === (d.chave === 'bandidos' ? 'bandidos' : e.turno.evento.id));
+        const bt = batalhaDe(d.chave);
         if (d.valor === 'poder') { const expr = meta.batalha.poder.replace('nivel', String(ficha.nivel)); const r = R.rolar(expr); bt.poderInimigo = r.total; logT(`Poder inimigo ${expr}: ${r.texto} = ${r.total}.`); } else { const r = R.rolar(meta.batalha.guerra); bt.guerraInimigo = r.total; logT(`Guerra do líder inimigo ${meta.batalha.guerra}: ${r.texto} = ${r.total}.`); }
         break;
       }
       case 'lutar': {
-        const bt = e.turno.evento.batalha;
+        const bt = batalhaDe(d.chave);
+        if (d.chave === 'bandidos' && e.turno.acoes.length >= (e.turno.semAcoes ? 0 : ficha.acoesPorTurno)) return voo('As ações deste turno acabaram.');
         const dr = bt.d20r !== '' && bt.d20r != null ? Number(bt.d20r) : 1 + Math.floor(Math.random() * 20);
         const di = bt.d20i !== '' && bt.d20i != null ? Number(bt.d20i) : 1 + Math.floor(Math.random() * 20);
         const br = Number(d.br); const bi = Number(d.bi);
@@ -1121,18 +1218,24 @@
         const r = R.resultadoBatalha(totalR - totalI, br, bi);
         bt.resultado = { ...r, totalR, totalI };
         bt.d20r = ''; bt.d20i = '';
-        logT(`Batalha: regente d20 ${dr} ${sinal(br)} = ${totalR} contra inimigo d20 ${di} ${sinal(bi)} = ${totalI}. ${r.texto}`);
+        const resumoB = `${d.chave === 'bandidos' ? 'Enfrentar os bandidos' : 'Batalha'}: regente d20 ${dr} ${sinal(br)} = ${totalR} contra inimigo d20 ${di} ${sinal(bi)} = ${totalI}. ${r.texto}`;
+        if (d.chave === 'bandidos') e.turno.acoes.push({ tipo: 'resolver-evento', resumo: resumoB });
+        logT(resumoB);
         break;
       }
       case 'aplicar-batalha': {
-        const bt = e.turno.evento.batalha;
+        const bt = batalhaDe(d.chave);
         const r = bt.resultado;
         const msgs = [];
         if (r.unidades) { const x = R.rolar(r.unidades); msgs.push(`Unidades ${r.unidades}: ${x.total}. ${R.perderUnidades(e, x.total)}`); }
         if (r.lo) { const neg = r.lo.startsWith('-'); const x = R.rolar(r.lo.replace(/^[-+]/, '')); e.tesouro = (Number(e.tesouro) || 0) + (neg ? -x.total : x.total); msgs.push(`${neg ? 'Perde' : 'Ganha'} ${x.total} LO (${x.texto}).`); }
         if (r.construcao) msgs.push(R.removerConstrucaoAleatoria(e));
         if (r.nivel) msgs.push(R.mudarNivel(e, -1));
-        if (r.vence && e.turno.evento.id === 'bandidos') { e.eventosAtivos = e.eventosAtivos.filter((x) => x.id !== 'bandidos'); e.turno.evento.resolvido = true; msgs.push('Os bandidos foram derrotados.'); }
+        if (r.vence && d.chave === 'bandidos') {
+          e.eventosAtivos = e.eventosAtivos.filter((x) => x.id !== 'bandidos');
+          if (e.turno.evento && e.turno.evento.id === 'bandidos') e.turno.evento.resolvido = true;
+          msgs.push('Os bandidos foram derrotados.');
+        }
         r.aplicado = true;
         logT(msgs.length ? msgs : ['Sem perdas.']);
         voo(msgs.join(' ') || 'Sem perdas.');
@@ -1150,7 +1253,7 @@
         f.rendas.filter((r) => !r.sempre && (!r.soAltos || tipo === 'altos')).forEach((r) => add(r.fonte, r.dados));
         e.turno.ajustesRenda.forEach((a) => add(a.fonte, a.dados, a.sinal));
         if (e.eventosAtivos.some((a) => a.id === 'corrupcao')) add('Corrupção', '1d6', -1);
-        if (e.caravana) {
+        if (e.caravana && e.caravana.turno !== e.turno.numero) {
           const c = e.caravana;
           const d20 = 1 + Math.floor(Math.random() * 20);
           const bonus = f.pericias.nobreza.total + f.modAcoes;
@@ -1169,7 +1272,7 @@
         const ganho = imp.itens.reduce((s, it) => s + (Number(it.total) || 0), 0);
         const msgs = [`Ganhos: ${imp.itens.map((it) => `${it.fonte} ${dec(it.total)}`).join(', ')} = ${lo(ganho)}.`];
         e.tesouro = (Number(e.tesouro) || 0) + ganho;
-        if (e.caravana) e.caravana = null;
+        if (e.caravana && e.caravana.turno !== e.turno.numero) e.caravana = null;
         if (f.manutCorte) {
           if (e.tesouro >= f.manutCorte) { e.tesouro -= f.manutCorte; msgs.push(`Corte paga: ${lo(f.manutCorte)}.`); } else { msgs.push('Não deu para pagar a corte! ' + R.mudarCorte(e, -1) + ' –5 nas ações deste turno.'); e.turno.corteNaoPaga = true; }
         }
@@ -1270,7 +1373,8 @@
       redesenhar = true;
     } else if (d.batalha) {
       if (!final) return;
-      const bt = estado.turno.evento.batalha;
+      const bt = batalhaDe(d.chave);
+      if (!bt) return;
       if (d.batalha.startsWith('aliados.')) bt.aliados[d.batalha.slice(8)] = el.value; else bt[d.batalha] = el.value;
       redesenhar = true;
     } else if (d.imposto != null) {
@@ -1299,6 +1403,22 @@
     if (redesenhar) render(); else { ficha = estado ? R.calcular(estado) : null; renderPainel(); renderNav(); }
   }
   document.addEventListener('input', (ev) => aoEditar(ev, false));
+  // detalhes abertos continuam abertos depois de redesenhar
+  document.addEventListener('toggle', (ev) => {
+    const k = ev.target.dataset && ev.target.dataset.abre;
+    if (k) { if (ev.target.open) ui.abertos.add(k); else ui.abertos.delete(k); }
+  }, true);
+  // medalhões do mapa (SVG) respondem a Enter e Espaço como botões
+  document.addEventListener('keydown', (ev) => {
+    const el = ev.target;
+    if ((ev.key === 'Enter' || ev.key === ' ') && el.getAttribute && el.getAttribute('role') === 'button' && el.dataset.acao) {
+      ev.preventDefault();
+      const uid = el.dataset.uid;
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      const de = corpo.querySelector(`[data-acao="visao-sel"][data-uid="${CSS.escape(uid || '')}"]`);
+      if (de) de.focus();
+    }
+  });
   document.addEventListener('change', (ev) => aoEditar(ev, true));
 
   $('#arquivo').addEventListener('change', async (ev) => {
@@ -1310,7 +1430,7 @@
       if (!s || !s.identidade || !Array.isArray(s.construcoes)) throw new Error('não parece um domínio do Ghanor Domínios');
       delete s.app;
       novoDominio(s);
-      ui.secao = 'dominio';
+      ui.secao = 'visao';
       render(true);
       voo(`"${estado.identidade.nome || 'Domínio'}" aberto.`);
     } catch (err) { voo('Não deu para abrir: ' + err.message); }

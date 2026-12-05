@@ -35,6 +35,47 @@ caso('Dados: catálogo bate com o texto do livro', () => {
   M.EVENTOS.filter((ev) => ev.id !== 'nenhum').forEach((ev) => igual('texto do evento ' + ev.nome, !!T.eventos[ev.nome], true));
 });
 
+caso('Tabelas conferidas com o livro (LB p. 290–303)', () => {
+  const T89 = Object.fromEntries(M.TERRENOS.map((t) => [t.id, [t.max, t.potencial]]));
+  igual('Tabela 8-9', T89, { colinas: [5, 5], deserto: [4, 6], floresta: [4, 6], montanha: [3, 7], pantano: [3, 7], planicie: [6, 4], subterraneo: [2, 8] });
+  igual('cortes: manutenção, mod., conselheiros, ações extras', M.CORTES.map((c) => [c.manutencao, c.mod, c.conselheiros, c.acoesExtra]), [[0, -2, 0, 0], [1, 0, 0, 0], [3, 0, 1, 0], [5, 0, 3, 1]]);
+  igual('popularidade', M.POPULARIDADE.map((p) => p.mod), [-5, -2, 0, 1, 2]);
+  igual('conselheiros', M.CONSELHEIROS.map((c) => c.pericia), ['religiao', 'guerra', 'nobreza', 'diplomacia', 'enganacao', 'sobrevivencia', 'misticismo', 'investigacao', 'atuacao']);
+  igual('Tabela 8-11', M.UNIDADES.map((u) => [u.id, u.construcao, u.custo, u.manutencao, u.poder, u.desl, u.defesa, u.dano]), [
+    ['camponeses', null, null, 0, 0.5, '9m', 10, '1d6'],
+    ['milicia', 'campo-de-treinamento', 1, 0.25, 1, '9m', 16, '1d8+1'],
+    ['bandidos', 'esconderijo', 2, 0.5, 1, '9m', 15, '2d6'],
+    ['guardas', 'torre-de-guarnicao', 2, 0.5, 2, '6m', 19, '1d8+2'],
+    ['arqueiros', 'pista-de-arquearia', 2, 0.5, 2, '9m', 15, '1d8'],
+    ['caes-de-guerra', 'canil', 2, 0.25, 2, '15m', 14, '1d6+3'],
+    ['cavaleiros', 'pista-de-justas', 6, 1, 5, '12m', 24, '1d8+3'],
+  ]);
+  igual('Tabela 8-12', M.IMPOSTOS.slice(1).map((i) => [i.baixos, i.medios, i.altos]), [['1', '1d3', '1d3+1'], ['1d3', '1d3+1', '2d4'], ['1d4', '2d4', '2d6'], ['1d6', '2d4+1', '2d6+2'], ['1d8', '2d6', '2d8+2'], ['1d10', '2d6+1', '2d10+2'], ['1d12', '2d8+1', '2d12+2']]);
+  igual('Tabela 8-13', M.EVENTOS.map((ev) => `${ev.de}-${ev.ate}`).join(' '), '1-2 3-7 8-11 12-15 16-20 21-22 23-26 27-30 31-35 36-42 43-52 53-56 57-61 62-70 71-90 91-100');
+  igual('batalhas: Poder e Guerra do inimigo', M.EVENTOS.filter((ev) => ev.batalha).map((ev) => [ev.id, ev.batalha.poder, ev.batalha.guerra]), [['invasores', '1d12×nivel', '2d6+10'], ['bandidos', '2d4+nivel', '2d4+5'], ['saqueadores', '1d8×nivel', '2d4+10']]);
+  igual('batalhas: perdas', M.BATALHA.map((b) => [b.unidades, b.lo, !!b.construcao, !!b.nivel]), [[null, '+1d6', false, false], [null, null, false, false], ['1d3', null, false, false], ['1d3+1', '-2d6', false, false], ['1d4+1', '-3d6', true, false], ['2d4+1', '-4d6', true, true]]);
+  igual('Poder por patamar', M.PODER_PATAMAR.map((p) => p.poder), [1, 2, 5, 10]);
+  igual('perícias para resolver eventos', Object.fromEntries(M.EVENTOS.filter((ev) => ev.pericias.length).map((ev) => [ev.id, ev.pericias])), { monstro: ['sobrevivencia'], 'questao-diplomatica': ['diplomacia'], intriga: ['enganacao'], 'questao-de-justica': ['intuicao', 'investigacao'], corrupcao: ['intuicao', 'investigacao'], 'questao-comercial': ['diplomacia'] });
+  const e = R.estadoNovo();
+  e.nivel = 3;
+  const cds = Object.fromEntries(R.calcular(e).acoes.filter((a) => a.cdValor != null).map((a) => [a.id, a.cdValor]));
+  igual('CDs das ações no nível 3', cds, { 'aumentar-corte': 20, construir: 23, extorquir: 23, festival: 23, financas: 20, governar: 28, 'resolver-evento': 28 });
+});
+
+caso('Divergências entre descrição e tabela', () => {
+  const e = R.estadoNovo();
+  e.nivel = 2;
+  e.construcoes = [{ id: 'masmorra' }, { id: 'templo' }, { id: 'catedral' }];
+  let f = R.calcular(e);
+  igual('masmorra pela descrição', f.construcoes[0].beneficio, '+2 na CD de suas habilidades (exceto magias)');
+  igual('catedral pela descrição', f.construcoes[2].beneficio, 'Uma vez por dia, dobra os efeitos de uma de suas missas');
+  igual('catedral anota a divergência', f.construcoes[2].notas.some((n) => /Livro diverge/.test(n)), true);
+  e.opcoes.leitura = 'tabela';
+  f = R.calcular(e);
+  igual('masmorra pela tabela', f.construcoes[0].beneficio, '+2 na CD de habilidades de classe (exceto magias)');
+  igual('catedral pela tabela', f.construcoes[2].beneficio, 'Dobra os efeitos de uma missa');
+});
+
 caso('Predefinidos não geram avisos', () => {
   P.forEach((p) => {
     const f = R.calcular(R.aplicarPredefinido(p.id));
@@ -115,8 +156,11 @@ caso('Domínio místico (LB p. 300–301)', () => {
   igual('nível máximo = potencial 5', f.nivelMaxDominio, 5);
   e.terreno.nivelDominioNormal = 3;
   igual('com domínio normal de nível 3: 5 – 3', R.calcular(e).nivelMaxDominio, 2);
+  igual('mesmas ações divididas entre os dois domínios', R.calcular(e).info.some((x) => /divididas entre ambos \(LB p\. 301\)/.test(x)), true);
   e.terreno.elfico = true;
   igual('domínio élfico não reduz', R.calcular(e).nivelMaxDominio, 5);
+  e.nivel = 1; e.terreno.nivelDominioNormal = 0;
+  igual('sem domínio normal, sem o aviso das ações', R.calcular(e).info.some((x) => /divididas entre ambos/.test(x)), false);
 });
 
 caso('Corte, conselheiros e perícias do regente', () => {
@@ -181,6 +225,8 @@ caso('Dados e batalhas', () => {
   igual('perde por 10', R.resultadoBatalha(-10, 0, 0).nivel, true);
   igual('empate: maior bônus vence', R.resultadoBatalha(0, 8, 5).vence, true);
   igual('empate com bônus iguais', R.resultadoBatalha(0, 5, 5).empate, true);
+  igual('empate cita a regra de testes opostos (LB p. 178)', /LB p\. 178/.test(R.resultadoBatalha(0, 5, 5).texto), true);
+  igual('empate perdido pelo menor bônus', [R.resultadoBatalha(0, 3, 5).vence, R.resultadoBatalha(0, 3, 5).unidades], [false, '1d3+1']);
 });
 
 console.log(`\n${total - falhas}/${total} verificações passaram.`);

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.PDFLib = require(path.join(RAIZ, 'js/vendor/pdf-lib.min.js'));
-for (const f of ['js/dados/gerado.js', 'js/dados/mecanica.js', 'js/dados/predefinidos.js', 'js/regras.js', 'js/pdf.js']) require(path.join(RAIZ, f));
+for (const f of ['js/dados/gerado.js', 'js/dados/mecanica.js', 'js/dados/predefinidos.js', 'js/regras.js', 'js/dados/icones.js', 'js/visao.js', 'js/pdf.js']) if (fs.existsSync(path.join(RAIZ, f))) require(path.join(RAIZ, f));
 const { regras: R, pdf: P } = globalThis.GHANOR;
 const saida = process.argv[2] || path.join(RAIZ, 'exemplos');
 fs.mkdirSync(saida, { recursive: true });
